@@ -1,0 +1,6 @@
+* text=auto
+*.patch -text
+*.ico binary
+*.png binary
+*.cs text eol=crlf
+*.ps1 text eol=crlf

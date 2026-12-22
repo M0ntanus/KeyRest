@@ -1,0 +1,9 @@
+*.exe
+*.dll
+*.pdb
+*.zip
+bin/
+obj/
+.vs/
+preview.png
+SHA256SUMS.txt

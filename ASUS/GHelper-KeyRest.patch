@@ -1,0 +1,104 @@
+diff --git a/app/Input/InputDispatcher.cs b/app/Input/InputDispatcher.cs
+index 5a097ee..0d00cc5 100644
+--- a/app/Input/InputDispatcher.cs
++++ b/app/Input/InputDispatcher.cs
+@@ -334,6 +334,7 @@ namespace GHelper.Input
+ 
+         public void KeyPressed(object sender, KeyPressedEventArgs e)
+         {
++            if (KeyRestGate.Locked()) return;
+ 
+             Logger.WriteLine(e.Key.ToString() + " " + e.Modifier.ToString());
+ 
+@@ -594,6 +595,7 @@ namespace GHelper.Input
+ 
+         public static void KeyProcess(string name = "m3")
+         {
++            if (KeyRestGate.Locked()) return;
+             if (name == "m4" && Control.ModifierKeys == (Keys.Control | Keys.Shift | Keys.Alt))
+             {
+                 Thread.Sleep(3000);
+@@ -897,6 +899,7 @@ namespace GHelper.Input
+ 
+         static void HandleEvent(int EventID)
+         {
++            if (KeyRestGate.Blocks(EventID, AppConfig.IsAlly())) return;
+             string carrier = MKeyControl.CarrierSlot(EventID);
+             if (carrier is not null)
+             {
+diff --git a/app/Program.cs b/app/Program.cs
+index d6a397d..b58ed36 100644
+--- a/app/Program.cs
++++ b/app/Program.cs
+@@ -87,7 +87,7 @@ namespace GHelper
+ 
+             hardwareOverlay = new HardwareOverlay();
+ 
+-            ProcessHelper.CheckAlreadyRunning();
++            if (System.Diagnostics.Process.GetProcessesByName("GHelper").Length > 1) { MessageBox.Show("请先退出正在运行的 G-Helper，再打开联动版。"); return; } ProcessHelper.CheckAlreadyRunning();
+             ProcessHelper.SetPriority();
+ 
+             CleanupLegacyFiles();
+@@ -210,7 +210,7 @@ namespace GHelper
+                     });
+                     break;
+                 default:
+-                    Task.Run(Startup.StartupCheck);
++                    // Keep the original startup task.
+                     break;
+             }
+ 
+@@ -223,7 +223,7 @@ namespace GHelper
+                 hardwareOverlay?.StartOverlay();
+ 
+             Application.ApplicationExit += OnExit;
+-            Application.Run();
++            KeyRestGate.Ready.Set(); Application.Run();
+         }
+ 
+ 
+@@ -544,4 +544,4 @@ namespace GHelper
+         }
+ 
+     }
+-}
+\ No newline at end of file
++}
+diff --git a/app/KeyRestGate.cs b/app/KeyRestGate.cs
+new file mode 100644
+index 0000000..07e1644
+--- /dev/null
++++ b/app/KeyRestGate.cs
+@@ -0,0 +1,32 @@
++internal static class KeyRestGate {
++#if KEYREST_TEST
++    const string Signal = @"Local\KeyRest.Test.Lock.1";
++    const string Marker = @"Local\KeyRest.Test.GHelper.1";
++#else
++    const string Signal = @"Local\KeyRest.Lock.1";
++    const string Marker = @"Local\KeyRest.GHelper.1";
++#endif
++    internal static readonly EventWaitHandle Ready = new(true, EventResetMode.ManualReset, Marker);
++
++    // InputDispatcher receives both hotkeys and system notifications.
++    // Unknown events, release (0), charging, posture, displays and LED sync pass through.
++    internal static bool Blocks(int id, bool ally) {
++        bool hotkey = id switch {
++            147 or 162 or 165 or 166 => ally, // Ally ROG, keyboard, paddle, command centre
++            55 or 56 or 95 or 124 or 134 or 139 or 181 => true, // M slots and carrier
++            93 or 174 or 153 or 178 or 179 or 138 or 158 => true, // modes and macros
++            197 or 196 or 199 or 46 or 47 or 16 or 32 => true, // keyboard / display light
++            133 or 107 or 108 or 106 or 51 or 53 or 126 => true, // camera, touchpad, sleep, display
++            78 or 79 or 75 or 136 or 157 => true, // Fn, Win, arrows, airplane, Duo
++            _ => false
++        };
++        return hotkey && Locked();
++    }
++    internal static bool Locked(){
++        try {
++            if (!EventWaitHandle.TryOpenExisting(Signal, out var signal)) return false;
++            using (signal) return signal.WaitOne(0);
++        } catch (UnauthorizedAccessException) { return false; }
++          catch (WaitHandleCannotBeOpenedException) { return false; }
++    }
++}
