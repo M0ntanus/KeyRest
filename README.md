@@ -6,7 +6,7 @@
 
 ![KeyRest tray menu showing the mint unlocked icon and coral locked icon](docs/en.png)
 
-*Left — standard Windows mode. Right — locked with the optional ASUS integration. Both modes use the same two icons.*
+*Left — standard Windows mode. Right — locked with the optional ASUS integration. The gray switch is off, the mint switch is on. The switch controls startup independently of the lock.*
 
 ## Start in three clicks
 
@@ -14,7 +14,7 @@
 2. Click the **mint open padlock**. It turns **red and closed**. Keep scrolling, clicking and watching videos with your mouse.
 3. Lift anything resting on the keys, then click the **red padlock** to type again.
 
-Right-click the icon to check the mode or choose **Unlock and quit**. There's no timer, password or unlock shortcut to remember. KeyRest starts unlocked and follows your Windows display language (Chinese or English).
+Right-click the tray icon and click **Start at sign-in** to turn it on or off. The menu stays open so you can see the result. This does not change the current lock state. There's no timer, password or unlock shortcut to remember. KeyRest starts unlocked and follows your Windows display language (Chinese or English).
 
 > **Try it first in a blank text editor.** This is an accidental-input guard. Keep a working mouse available, avoid the power button and use Windows session locking when leaving your computer unattended.
 
@@ -39,10 +39,11 @@ An elevated helper runs only for the lock and attempts to restore the devices it
 ## Installation & troubleshooting
 
 - **Requirements** — Windows 10 or 11 desktop with .NET Framework 4.8. The core is a portable AnyCPU executable. Development machine: Windows 11 x64, ROG Strix G16 G614FR. Other devices need field reports.
-- **Start at login** — optionally keep the EXE in a permanent folder and place a shortcut in `shell:startup`. The download makes no startup changes.
+- **Start at sign-in** — keep the EXE in a permanent folder. The switch is off for a fresh installation. It recognizes existing plain shortcuts to this EXE in your Windows Startup folder, even if renamed. Turning it off removes those shortcuts. It leaves other apps, shortcuts with arguments and scheduled tasks alone.
+- **Permissions** — Windows starts KeyRest unlocked in normal mode for the current user. This does not grant administrator rights. If Windows has disabled a shortcut, re-enable it under Settings → Apps → Startup. Turn startup off before moving the EXE and back on at its new location.
 - **Missing tray icon?** Check the hidden icons. To recover from a frozen tray, use the mouse to end KeyRest in Task Manager. End the tray process first so its helper can restore devices.
 - **Windows warns about the publisher?** This release is unsigned. Review the source or build locally. Compare `Get-FileHash .\KeyRest.exe -Algorithm SHA256` against the release checksum to verify the download.
-- **Remove** — quit KeyRest, remove any startup shortcut you added, then delete the EXE.
+- **Remove** — turn off **Start at sign-in**, quit KeyRest, then delete the EXE.
 
 ## How it works
 

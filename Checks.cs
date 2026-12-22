@@ -50,6 +50,41 @@ class Checks {
         Check(lease.Acquire()=="1,0,1"&&media.State==0,"partial failure");
         Check(lease.Release()&&lease.Release()&&db.changes==8,"idempotent restoration");
     }
+    static void CheckStartup(ApplicationContext app,NotifyIcon tray,EventWaitHandle signal){
+        var form=(Form)typeof(KeyRest).GetField("popup",Private).GetValue(app);
+        var type=form.GetType();
+        var store=(LoginStartup)type.GetField("startup",Private).GetValue(form);
+        string folder=(string)typeof(LoginStartup).GetField("folder",Private).GetValue(store);
+        string exe=Application.ExecutablePath;
+        var menu=typeof(NotifyIcon).GetMethod("OnMouseClick",Private);
+        var mouse=type.GetMethod("OnMouseUp",Private);
+        float dpi=(float)type.GetField("scale",Private).GetValue(form);
+        Action open=()=>menu.Invoke(tray,new object[]{new MouseEventArgs(MouseButtons.Right,1,0,0,0)});
+        Action toggle=()=>mouse.Invoke(form,new object[]{new MouseEventArgs(MouseButtons.Left,1,(int)(244*dpi),(int)(190*dpi),0)});
+        Func<bool> state=()=>(bool)type.GetField("autoStart",Private).GetValue(form);
+        Check(!System.IO.Directory.Exists(folder),"isolated startup fixture");
+        open();Check(!state(),"default off");
+        toggle();Check(state()&&!signal.WaitOne(0),"enable without locking");
+        var fresh=new LoginStartup(folder,exe);
+        Check(fresh.ReadOrSet(null),"restart retains status");
+        string link=System.IO.Path.Combine(folder,"KeyRest.lnk");
+        string old=System.IO.Path.Combine(folder,"键盘休息.lnk");
+        System.IO.File.Move(link,old);
+        open();Check(state(),"legacy name");
+        Check(fresh.ReadOrSet(true)&&System.IO.Directory.GetFiles(folder).Length==1,"no duplicates");
+        var other=new LoginStartup(folder,System.IO.Path.Combine(Environment.SystemDirectory,"notepad.exe"));
+        Check(other.ReadOrSet(true),"unrelated shortcut");
+        toggle();Check(!state()&&!fresh.ReadOrSet(null)&&other.ReadOrSet(null),"only own removed");
+        bool collision=false;
+        try{fresh.ReadOrSet(true);}catch(System.IO.IOException){collision=true;}
+        Check(collision&&other.ReadOrSet(null),"preserve colliding shortcut");
+        other.ReadOrSet(false);
+        menu.Invoke(tray,new object[]{new MouseEventArgs(MouseButtons.Left,1,0,0,0)});
+        open();toggle();Check(state()&&signal.WaitOne(0),"enable while locked");
+        toggle();Check(!state()&&signal.WaitOne(0),"disable while locked");
+        menu.Invoke(tray,new object[]{new MouseEventArgs(MouseButtons.Left,1,0,0,0)});
+        System.IO.Directory.Delete(folder);
+    }
     [STAThread] static void Main(string[] args){ KeyRest.Chinese=args.Length>0 && args[0]=="zh";
         CheckCollections();var policy=new KeyPolicy();
         for(int vk=8;vk<255;vk++){
@@ -67,6 +102,7 @@ class Checks {
         var signal=(EventWaitHandle)t.GetField("gate",Private).GetValue(app);
         var click=typeof(NotifyIcon).GetMethod("OnMouseClick",Private);
         Check(tray.Text.Contains("Windows"),"standalone");
+        CheckStartup(app,tray,signal);
         using(var marker=new EventWaitHandle(true,EventResetMode.ManualReset,@"Local\KeyRest.UI.Test.GHelper.1")){
             for(int i=0;i<5;i++){
                 bool locked=false;
