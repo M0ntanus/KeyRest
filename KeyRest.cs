@@ -21,6 +21,14 @@ class KeyRest : ApplicationContext {
     readonly NotifyIcon tray=new NotifyIcon();
     readonly Icon green=MakeIcon(false), red=MakeIcon(true);
     KeyboardLock keyboard;
+    readonly HidGuard hid=new HidGuard();
+    string HidHint(){
+        var s=hid.Status;
+        if(s=="")return "";
+        if(s=="-")return L(" · 无匹配接口"," · No match");
+        string label=(s.Contains("F")?L("飞行键已保护","Flight"):"")+(s.Contains("M")?(s.Contains("F")?"+":"")+L("媒体键","Media"):"");
+        return " · "+label+(s.Contains("?")?" ?":"");
+    }
     readonly Popup popup=new Popup();
     bool seenBridge;
     bool Locked {get{return keyboard!=null && keyboard.Active;}}
@@ -116,23 +124,30 @@ class KeyRest : ApplicationContext {
     }
     void Toggle(){
         if(Locked){Unlock();return;}
-        if(keyboard!=null)keyboard.Dispose();
+        if(keyboard!=null)Unlock();
         keyboard=new KeyboardLock(gate);
         if(!keyboard.Start()){
             keyboard.Dispose();keyboard=null;
             tray.ShowBalloonTip(2500,L("键盘休息","KeyRest"),L("键盘锁定失败，请重试。","Could not lock the keyboard. Please try again."),ToolTipIcon.Error);return;
         }
-        Update();
+        hid.Begin(); Update();
+        if(hid.Status.Contains("?"))tray.ShowBalloonTip(3000,L("额外热键保护未确认","Extra hotkey protection incomplete"),L("部分按键仍可能生效。","Some shortcuts may still work."),ToolTipIcon.Warning);
         if(seenBridge&&!Linked())tray.ShowBalloonTip(2500,L("Windows 键盘已锁定","Windows keyboard locked"),L("ASUS 联动已断开，部分热键仍可能生效。","ASUS integration disconnected. Some hotkeys may still work."),ToolTipIcon.Warning);
     }
     void Unlock(){
+        bool restored=hid.End();
         if(keyboard!=null){keyboard.Dispose();keyboard=null;}
-        gate.Reset();Update();
+        gate.Reset();
+        if(!hid.Restored())restored=false;
+        if(!restored)tray.ShowBalloonTip(4000,L("请检查热键","Check your hotkeys"),L("无法确认接口恢复。如有异常请重启 Windows。","Restore not confirmed. Restart Windows if needed."),ToolTipIcon.Warning);
+        Update();
     }
     void Update(){
         if(tray.Icon!=(Locked?red:green))tray.Icon=Locked?red:green;
         bool linked=Linked();seenBridge|=linked;
         string hint=L("键盘休息 · ","KeyRest · ")+(Locked?L("已锁定","Locked"):L("未锁定","Unlocked"))+" · "+(linked?L("ASUS 已联动","ASUS connected"):L("Windows 标准热键","Windows hotkeys"));
+        if(Locked)hint+=HidHint();
+        if(hint.Length>63)hint=hint.Substring(0,63);
         if(tray.Text!=hint)tray.Text=hint;
     }
     KeyRest(){
@@ -145,13 +160,35 @@ class KeyRest : ApplicationContext {
         tray.MouseMove+=delegate{Update();};
         Update();
 #if !KEYREST_TEST
+        var window=popup.Handle;
+        Microsoft.Win32.SystemEvents.SessionSwitch+=SessionChanged;
+        Microsoft.Win32.SystemEvents.PowerModeChanged+=PowerChanged;
         tray.Visible=true;
 #endif
     }
+    // Do not leave system-wide extra HID collections disabled across user switches.
+    void ReleaseForSession(){
+        if(popup.IsDisposed||!popup.IsHandleCreated)return;
+        if(popup.InvokeRequired){popup.BeginInvoke(new Action(ReleaseForSession));return;}
+        if(keyboard!=null){popup.Hide();Unlock();}
+    }
+    void SessionChanged(object sender,Microsoft.Win32.SessionSwitchEventArgs args){
+        if(args.Reason==Microsoft.Win32.SessionSwitchReason.SessionLock ||
+           args.Reason==Microsoft.Win32.SessionSwitchReason.ConsoleDisconnect ||
+           args.Reason==Microsoft.Win32.SessionSwitchReason.RemoteDisconnect)ReleaseForSession();
+    }
+    void PowerChanged(object sender,Microsoft.Win32.PowerModeChangedEventArgs args){
+        if(args.Mode==Microsoft.Win32.PowerModes.Suspend)ReleaseForSession();
+    }
     protected override void ExitThreadCore(){
+#if !KEYREST_TEST
+        Microsoft.Win32.SystemEvents.SessionSwitch-=SessionChanged;
+        Microsoft.Win32.SystemEvents.PowerModeChanged-=PowerChanged;
+#endif
         Unlock();tray.Visible=false;tray.Dispose();popup.Dispose();gate.Dispose();base.ExitThreadCore();
     }
     [STAThread] static void Main(string[] args){
+        if(args.Length==1 && args[0]=="--hid-worker"){Environment.ExitCode=HidGuard.Worker();return;}
         SetProcessDPIAware();Application.EnableVisualStyles();
         if(args.Length>0&&args[0]=="preview"){
             Chinese=args.Length>1 && args[1]=="zh";
@@ -168,14 +205,13 @@ class KeyRest : ApplicationContext {
         }
         bool first;
         using(var instance=new Mutex(true,@"Local\KeyRest.App.1",out first)){
-            if(!first)return;
+            if(!first){
+                MessageBox.Show(L("键盘休息已在运行。切换运行权限前请先从托盘退出。","KeyRest is already running. Quit it from the tray before changing permissions."),"KeyRest");
+                return;
+            }
             var app=new KeyRest();
             Application.ThreadException+=delegate{app.ExitThread();};
             Application.Run(app);
         }
     }
 }
-
-
-
-

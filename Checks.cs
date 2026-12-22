@@ -7,9 +7,52 @@ class Checks {
     const BindingFlags Private=BindingFlags.Instance|BindingFlags.NonPublic;
     static int count;
     static void Check(bool ok,string msg){count++;if(!ok)throw new Exception(msg);}
+    class Fake : IDevices {
+        internal readonly System.Collections.Generic.List<Collection> rows=new System.Collections.Generic.List<Collection>();
+        internal int changes,failRestore;
+        internal bool denyMedia;
+        public System.Collections.Generic.List<Collection> Read(){return rows;}
+        public int Status(Collection c){return c.State;}
+        public bool Change(Collection c,bool disable){
+            if(c.Kind!=Purpose.Flight && c.Kind!=Purpose.Media)throw new Exception("unsafe target");
+            if(disable&&denyMedia&&c.Kind==Purpose.Media)return false;
+            if(!disable&&failRestore-->0)return false;
+            changes++;c.State=disable?22:0;return true;
+        }
+        internal Collection Add(Purpose kind,string parent,int state=0){
+            var row=new Collection{Kind=kind,Parent=parent,State=state};
+            rows.Add(row);return row;
+        }
+    }
+    static void CheckCollections(){
+        string prefix="HID_DEVICE_UP:";
+        string[] usages={"0001_U:0006","0001_U:000C","000C_U:0001","0001_U:0080","FF00_U:0001","0001_U:0002","000D_U:0005","0001_U:0001","000D_U:0004"};
+        Purpose[] expected={Purpose.Keyboard,Purpose.Flight,Purpose.Media,Purpose.Power,Purpose.Vendor,Purpose.Other,Purpose.Other,Purpose.Other,Purpose.Other};
+        for(int i=0;i<usages.Length;i++)Check(Collection.Classify(new[]{prefix+usages[i]})==expected[i],"class");
+        Check(Collection.Classify(new[]{prefix+usages[1],prefix+usages[3]})==Purpose.Other,"ambiguous usage");
+        var db=new Fake();
+        db.Add(Purpose.Media,"headset");db.Add(Purpose.Flight,"radio");
+        db.Add(Purpose.Keyboard,"dock");db.Add(Purpose.Keyboard,"dock");db.Add(Purpose.Media,"dock");
+        db.Add(Purpose.Keyboard,"disabled",22);db.Add(Purpose.Flight,"disabled");
+        db.Add(Purpose.Keyboard,"dual");db.Add(Purpose.Media,"dual");db.Add(Purpose.Media,"dual");
+        db.Add(Purpose.Keyboard,"a");db.Add(Purpose.Vendor,"a");db.Add(Purpose.Power,"a");
+        var old=db.Add(Purpose.Flight,"a",22);db.Add(Purpose.Other,"a");
+        var lease=new Lease(db);
+        Check(lease.Acquire()=="0,0,0"&&lease.Release()&&db.changes==0,"no unsafe changes");
+        var media=db.Add(Purpose.Media,"a");
+        db.Add(Purpose.Keyboard,"b");
+        var flight=db.Add(Purpose.Flight,"b");
+        Check(lease.Acquire()=="1,1,0"&&media.State==22&&flight.State==22,"cross-brand selection");
+        db.failRestore=1;
+        Check(lease.Release()&&flight.State==0&&media.State==0&&old.State==22&&db.changes==4,"retry restore");
+        Check(lease.Acquire(true)=="0,1,0"&&flight.State==0&&lease.Release(),"external flight owner");
+        db.denyMedia=true;
+        Check(lease.Acquire()=="1,0,1"&&media.State==0,"partial failure");
+        Check(lease.Release()&&lease.Release()&&db.changes==8,"idempotent restoration");
+    }
     [STAThread] static void Main(string[] args){ KeyRest.Chinese=args.Length>0 && args[0]=="zh";
-        var policy=new KeyPolicy();
-        foreach(int vk in new[]{8,13,16,18,27,32,65,91,92,112,123,124,135,144,160,163,165,166,172,173,174,175,176,177,178,179,180,181,182,183,226,231,254}){
+        CheckCollections();var policy=new KeyPolicy();
+        for(int vk=8;vk<255;vk++){
             foreach(int down in new[]{256,260}){
                 policy.Begin(k=>false);
                 Check(policy.Block(down,vk)&&policy.Block(down,vk)&&policy.Block(down+1,vk),"down/repeat/up");
@@ -36,6 +79,11 @@ class Checks {
                 }
             }
             click.Invoke(tray,new object[]{new MouseEventArgs(MouseButtons.Left,1,0,0,0)});
+            var popup=(Form)t.GetField("popup",Private).GetValue(app);
+            var window=popup.Handle;
+            t.GetMethod("ReleaseForSession",Private).Invoke(app,null);
+            Check(!signal.WaitOne(0),"session release");
+            click.Invoke(tray,new object[]{new MouseEventArgs(MouseButtons.Left,1,0,0,0)});
             using(var handle=EventWaitHandle.OpenExisting(@"Local\KeyRest.UI.Test.Lock.1")){
                 app.ExitThread();Check(!handle.WaitOne(0),"exit releases gate");
             }
@@ -44,4 +92,3 @@ class Checks {
     }
 }
 #endif
-

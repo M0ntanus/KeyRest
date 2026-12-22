@@ -18,23 +18,29 @@ Right-click the icon to check the mode or choose **Unlock and quit**. There's no
 
 > **Try it first in a blank text editor.** This is an accidental-input guard. Keep a working mouse available, avoid the power button and use Windows session locking when leaving your computer unattended.
 
-## What gets blocked?
+## Extra hotkeys in v1.1
 
-| Input | Behavior while locked |
+Start normally first. If a media or airplane-mode key still works, **quit KeyRest** from the tray, then right-click the trusted EXE and choose **Run as administrator**. This optional mode temporarily disables matching HID collections system-wide while locked. The ordinary version does not request elevation. Review the source before elevating an unsigned executable.
+
+| Input route | Coverage |
 | --- | --- |
-| Built-in, USB and Bluetooth keyboards | Ordinary key presses and releases delivered through Windows are filtered together. You cannot exempt an external keyboard. |
-| Volume, media, browser and function keys | Covered when Windows delivers them as keyboard events. Laptop firmware and vendor utilities can take other routes. |
-| Mouse clicks, pointer and wheel | Stay available. A mouse macro that emulates typing can be blocked. |
-| ASUS / ROG M keys and Fn shortcuts | The [optional G-Helper patch](ASUS/README.md) filters selected events including mic mute and keyboard backlight on compatible models. |
-| Power button, Ctrl+Alt+Delete, secure desktops or raw input | Outside the guaranteed coverage. Some games and elevated apps may still respond. |
+| Standard keyboard | The keyboard hook covers ordinary, extended and Windows system key messages, including function keys. Built-in and external keyboards lock together. |
+| Media and volume | Standard media keys are filtered normally. Elevated mode also looks for a separate consumer-control collection on the same HID interface as a keyboard. Other shortcuts on that collection may pause too. |
+| Manufacturer shortcuts | The [optional ASUS / ROG bridge](ASUS/README.md) filters selected M and Fn actions in G-Helper. Unknown vendor collections stay enabled. [Adapter notes](docs/compatibility.md) explain how other utilities can read the same signal. |
+| Airplane mode | Elevated mode looks for a dedicated flight-switch collection on a keyboard interface, regardless of the key label or manufacturer. It never changes the configured Wi-Fi or Bluetooth state. |
+| System controls | Windows key events and known bridged actions are filtered. The entire power-control collection stays enabled. Firmware sleep, the power button, Ctrl+Alt+Delete, secure desktops and raw input can bypass KeyRest. |
 
-**Windows hotkeys** is the normal mode on any brand. **ASUS hotkeys connected** appears when a compatible patched G-Helper signals readiness. Standard G-Helper and Armoury Crate alone do not enable this integration. KeyRest does not install a driver or replace your laptop software.
+Hover over the red padlock. **Flight** and **Media** mean at least one matching collection was confirmed disabled at lock time. **No match** means none qualified. **?** means incomplete protection. Re-lock after plugging in a different keyboard. Mouse buttons, movement and wheel stay available. Keyboard macros on a mouse may be filtered.
+
+An elevated helper runs only for the lock and attempts to restore the devices it changed on unlock, exit or loss of the parent process. KeyRest also unlocks on Windows session lock, disconnect or suspend notifications. If both processes are forcibly terminated or a device fails to return, restart Windows. The change does not persist across reboot. Do not rely on KeyRest for security.
+
+**Windows hotkeys** is the default. **ASUS hotkeys connected** requires a compatible patched G-Helper. Stock G-Helper and Armoury Crate alone do not enable the bridge. No drivers, network adapters, touchpads, whole keyboards or mouse devices are disabled. Hardware testing is limited to a ROG Strix G16 G614FR. [Test scope and known limits](docs/compatibility.md).
 
 ## Installation & troubleshooting
 
-- **Requirements** — Windows 10 or 11 desktop with .NET Framework 4.x. The core is a portable AnyCPU executable. Development machine: Windows 11 x64, ROG Strix G16 G614FR. Other devices need field reports.
+- **Requirements** — Windows 10 or 11 desktop with .NET Framework 4.8. The core is a portable AnyCPU executable. Development machine: Windows 11 x64, ROG Strix G16 G614FR. Other devices need field reports.
 - **Start at login** — optionally keep the EXE in a permanent folder and place a shortcut in `shell:startup`. The download makes no startup changes.
-- **Missing tray icon?** Check the hidden icons. To recover from a frozen tray, use the mouse to end KeyRest in Task Manager. Closing the process releases its keyboard hook.
+- **Missing tray icon?** Check the hidden icons. To recover from a frozen tray, use the mouse to end KeyRest in Task Manager. End the tray process first so its helper can restore devices.
 - **Windows warns about the publisher?** This release is unsigned. Review the source or build locally. Compare `Get-FileHash .\KeyRest.exe -Algorithm SHA256` against the release checksum to verify the download.
 - **Remove** — quit KeyRest, remove any startup shortcut you added, then delete the EXE.
 
