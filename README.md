@@ -6,21 +6,27 @@
 
 ![KeyRest tray menu showing the mint unlocked icon and coral locked icon](docs/en.png)
 
-*Left — standard Windows mode. Right — locked with the optional ASUS integration. The gray switch is off, the mint switch is on. The switch controls startup independently of the lock.*
+*Left shows an unlocked keyboard. Right shows the active system filter. The separate switch controls startup. Gray means off, mint means on.*
 
-## Start in three clicks
+## Quick start
 
 1. Download and run **KeyRest.exe**. Look near the clock or expand the hidden icons with **∧**.
 2. Click the **mint open padlock**. It turns **red and closed**. Keep scrolling, clicking and watching videos with your mouse.
 3. Lift anything resting on the keys, then click the **red padlock** to type again.
 
-Right-click the tray icon and click **Start at sign-in** to turn it on or off. The menu stays open so you can see the result. This does not change the current lock state. There's no timer, password or unlock shortcut to remember. KeyRest starts unlocked and follows your Windows display language (Chinese or English).
+Right-click the tray icon and click **Start at sign-in** to turn it on or off. The menu stays open so you can see the result. This does not change the current lock state. There's no cleaning countdown, password or unlock shortcut to remember. KeyRest starts unlocked and follows your Windows display language (Chinese or English).
 
 > **Try it first in a blank text editor.** This is an accidental-input guard. Keep a working mouse available, avoid the power button and use Windows session locking when leaving your computer unattended.
 
+## Recovery in v1.4
+
+**Locking has no fixed time limit.** A responsive tray keeps the keyboard locked. If the tray stops responding for about six seconds after lock, the input thread releases its hook and the recovery helper attempts to restore Windows settings and any devices it paused. The icon can lag behind until Explorer and the tray respond again. If an interruption occurs, remove anything on the keyboard and check the lock before continuing.
+
+One portable EXE handles normal startup and recovery. The release includes no kernel driver, background service or updater.
+
 ## System shortcuts
 
-Starting with v1.3, the same click applies Windows filtering across the keyboard. This helps prevent accidental shortcuts such as Win + G without a shortcut list or administrator rights. Right-click the red padlock to check the active protection.
+A single click applies Windows filtering across the keyboard. This helps prevent accidental shortcuts such as Win + G without a shortcut list or administrator rights. Right-click the red padlock to check the active protection.
 
 - **System filter** — Windows ignores short presses. The keyboard hook stays active throughout the lock. The Windows [20-second limit](https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-filterkeys) applies to each press. **The lock does not expire after 20 seconds.** A key held beyond that interval could still trigger a system action that bypasses hooks.
 - **Basic blocking** — KeyRest keeps the hook running if Filter Keys is already enabled, Windows declines the change or the recovery helper cannot start. Existing accessibility settings are preserved. Some system shortcuts may still work.
@@ -41,9 +47,9 @@ Start normally first. If a media or airplane-mode key still works, **quit KeyRes
 
 Hover over the red padlock. **Flight** and **Media** mean at least one matching collection was confirmed disabled at lock time. **No match** means none qualified. **?** means incomplete protection. Re-lock after plugging in a different keyboard. Mouse buttons, movement and wheel stay available. Keyboard macros on a mouse may be filtered.
 
-A single temporary helper covers the system filter and optional elevated device changes. Unlocking or quitting restores the original settings and affected devices. The helper also attempts recovery if the tray process exits unexpectedly. KeyRest unlocks on Windows session lock, disconnect or suspend notifications. Do not rely on KeyRest for security.
+The temporary helper runs while filtering or managing extra devices. Unlocking, quitting, a lost tray process, Windows session lock, disconnect or suspend triggers recovery. Do not rely on KeyRest for security.
 
-**Windows hotkeys** is the default. **ASUS hotkeys connected** requires a compatible patched G-Helper. Stock G-Helper and Armoury Crate alone do not enable the bridge. No drivers, network adapters, touchpads, whole keyboards or mouse devices are disabled. Hardware testing is limited to a ROG Strix G16 G614FR. [Test scope and known limits](docs/compatibility.md).
+Hover over the padlock for optional hardware details. **ASUS** requires a compatible patched G-Helper. Stock G-Helper and Armoury Crate alone do not enable the bridge. No drivers, network adapters, touchpads, whole keyboards or mouse devices are disabled. Hardware testing is limited to a ROG Strix G16 G614FR. [Test scope and known limits](docs/compatibility.md).
 
 ## Installation & troubleshooting
 
@@ -63,7 +69,7 @@ A single temporary helper covers the system filter and optional elevated device 
 
 ## Build & contribute
 
-From a Windows PowerShell terminal in the repository root, run `.\Build.ps1`. The script uses the .NET Framework C# compiler, runs the English and Chinese checks, then produces `KeyRest.exe`. Tests use a pass-through hook and isolated event names. They check key filtering separately and do not lock your keyboard.
+From a Windows PowerShell terminal in the repository root, run `.\Build.ps1`. The script uses the .NET Framework C# compiler, runs the English and Chinese checks, then produces `KeyRest.exe`. Tests use a pass-through hook, isolated event names and simulated accessibility settings. They cover keyboard messages, a virtual 24-hour lock, loss of the tray and safe restoration without blocking your input.
 
 [Report a hotkey or share a tested model](https://github.com/M0ntanus/KeyRest/issues/new/choose). Include the laptop model, Windows version, tray mode and the exact key that still responds. A star helps other Windows users discover KeyRest if it solved your problem.
 

@@ -34,10 +34,24 @@ internal sealed class HidGuard {
         using(var user=WindowsIdentity.GetCurrent())
             return new WindowsPrincipal(user).IsInRole(WindowsBuiltInRole.Administrator);
     }
-    const string Protocol="KeyRest/2 ";
+    const string Protocol="KeyRest/3 ";
+    // A closed pipe detects an exit. A missing heartbeat detects a stalled UI.
+    internal static string ReadSignal(Func<string> read,int timeout){
+        var pending=System.Threading.Tasks.Task.Run(read);
+        return pending.Wait(timeout)?pending.Result:null;
+    }
+    internal bool Renew(){
+        if(child==null)return true;
+        try{
+            if(child.HasExited)return false;
+            child.StandardInput.WriteLine(".");
+            child.StandardInput.Flush();
+            return true;
+        }catch(IOException){return false;}catch(InvalidOperationException){return false;}
+    }
     internal static int Worker(){
         if(!Console.IsInputRedirected || !Console.IsOutputRedirected)return 2;
-        string hello=Console.ReadLine();
+        string hello=ReadSignal(Console.ReadLine,LockHealth.StartupMs);
         if(hello==null || !hello.StartsWith(Protocol,StringComparison.Ordinal))return 2;
         bool first;
         using(var unique=new Mutex(true,@"Local\KeyRest.Recovery.2",out first)){
@@ -49,12 +63,12 @@ internal sealed class HidGuard {
             try{
                 Console.WriteLine("Ready");
                 Console.Out.Flush();
-                string command=Console.ReadLine();
+                string command=ReadSignal(Console.ReadLine,LockHealth.TimeoutMs);
                 if(command=="hold" || (command=="hid" && Elevated())){
                     // Only the explicitly elevated mode may pause HID collections.
                     Console.WriteLine(command=="hid"?lease.Acquire(ExternalFlight(true,0).HasValue):"0,0,0");
                     Console.Out.Flush();
-                    Console.ReadLine();
+                    while(ReadSignal(Console.ReadLine,LockHealth.TimeoutMs)=="."){}
                 }
             }catch(Exception){/* broken pipe, device removal or abnormal exit */}
             finally{

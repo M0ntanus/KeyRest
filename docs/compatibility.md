@@ -18,6 +18,10 @@ Read the manual-reset Windows event `Local\KeyRest.Lock.1` in the same login ses
 
 Use this for input convenience only. Any local client might create a named event. Never authorize a privileged operation from that signal. Keep key releases, charging, thermal, posture, power and device notifications working. The ASUS patch demonstrates this separation. Other manufacturer utilities require their own integration.
 
+## Fail-open behavior
+
+The tray checks in every 750 ms while locked. The hook thread checks elapsed monotonic time independently. If the tray stalls for six seconds during a settled lock, the callback passes input and the hook thread resets the bridge signal. The helper also detects a missing message or a closed pipe and attempts to restore the desktop filter and its own HID changes. An expired check-in cannot silently start a new lock. Startup has a separate grace period for the device handshake. These checks do not guarantee recovery if Windows or multiple processes freeze together.
+
 ## Verification
 
 - Physical Win + G opened Game Bar under the hook alone on one Windows 11 ASUS ROG Strix G16 G614FR. With the added filter it did not open while locked and worked again after unlock. HDR switching, screenshots, recording and microphone toggles were not triggered in this test.
@@ -30,6 +34,8 @@ Use this for input convenience only. Any local client might create a named event
 [Windows HID usage table](https://learn.microsoft.com/en-us/windows-hardware/drivers/hid/top-level-collections-opened-by-windows-for-system-use) · [Configuration Manager disable flags](https://learn.microsoft.com/en-us/windows/win32/api/cfgmgr32/nf-cfgmgr32-cm_disable_devnode)
 
 ## 中文说明
+
+锁定后托盘每 750 毫秒报一次运行状态。正常锁定时长没有上限。完成初始化后，托盘持续约 6 秒没有响应，钩子线程会放行输入并清除联动信号。辅助进程也会在消息超时或管道断开后尝试恢复筛选键及本次停用的接口。过期的状态消息无法重新上锁。系统整体卡死或多个进程同时失效时，无法保证及时恢复。
 
 微软说明 [Xbox Game Bar 快捷键可以绕过普通键盘钩子](https://learn.microsoft.com/en-us/windows/win32/dxtecharts/disabling-shortcut-keys-in-games)。因此锁定时也会对当前桌面应用 [Windows 筛选键](https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-filterkeys)。只有系统支持且原先没有开启筛选键，主程序和辅助进程分别读取的配置一致，才会临时把慢速键等待时间设为 20 秒，同时停用重复、提示音和右 Shift 筛选键开关。设置不写入用户配置。键盘设备保持连接，持续长按、固件按键或使用其他输入通道的程序仍可能生效。
 

@@ -8,9 +8,9 @@ using System.Runtime.InteropServices;
 using System.Security.AccessControl;
 
 [assembly:System.Reflection.AssemblyProduct("KeyRest")]
-[assembly:System.Reflection.AssemblyVersion("1.3.0.0")]
-[assembly:System.Reflection.AssemblyFileVersion("1.3.0.0")]
-[assembly:System.Reflection.AssemblyInformationalVersion("1.3.0")]
+[assembly:System.Reflection.AssemblyVersion("1.4.0.0")]
+[assembly:System.Reflection.AssemblyFileVersion("1.4.0.0")]
+[assembly:System.Reflection.AssemblyInformationalVersion("1.4.0")]
 
 class KeyRest : ApplicationContext {
     internal static bool Chinese = System.Globalization.CultureInfo.CurrentUICulture.TwoLetterISOLanguageName=="zh";
@@ -27,7 +27,7 @@ class KeyRest : ApplicationContext {
     readonly Icon green=MakeIcon(false), red=MakeIcon(true);
     KeyboardLock keyboard;
     readonly HidGuard hid=new HidGuard();
-    readonly System.Windows.Forms.Timer watch=new System.Windows.Forms.Timer{Interval=750};
+    readonly System.Windows.Forms.Timer watch=new System.Windows.Forms.Timer{Interval=LockHealth.IntervalMs};
     bool filtered;
     string HidHint(){
         var s=hid.Status;
@@ -72,7 +72,7 @@ class KeyRest : ApplicationContext {
         }
     }
     sealed class Popup:Form{
-        bool locked,linked,filtered;int over;float scale;
+        bool locked,filtered;int over;float scale;
         readonly LoginStartup startup=LoginStartup.Current();
         bool? autoStart;
         public Action Flip,Quit;
@@ -97,15 +97,15 @@ class KeyRest : ApplicationContext {
             FormBorderStyle=FormBorderStyle.None;StartPosition=FormStartPosition.Manual;
             ShowInTaskbar=false;TopMost=true;DoubleBuffered=true;BackColor=C("151C27");
             using(var g=CreateGraphics())scale=g.DpiX/96f;
-            ClientSize=new Size((int)(284*scale),(int)(260*scale));
+            ClientSize=new Size((int)(284*scale),(int)(224*scale));
             using(var path=Round(0,0,Width,Height,17*scale))Region=new Region(path);
             Deactivate+=delegate{Hide();};
         }
         public void SetFilter(bool next){
             if(filtered!=next){filtered=next;Invalidate();}
         }
-        public void Open(bool active,bool ready,bool systemFilter){
-            locked=active;linked=ready;filtered=systemFilter;over=0;RefreshStartup();Cursor=Cursors.Default;
+        public void Open(bool active,bool systemFilter){
+            locked=active;filtered=systemFilter;over=0;RefreshStartup();Cursor=Cursors.Default;
             Point p=Cursor.Position;var a=Screen.FromPoint(p).WorkingArea;
             Location=new Point(Math.Max(a.Left+6,Math.Min(p.X-Width/2,a.Right-Width-8)),Math.Max(a.Top+6,Math.Min(a.Bottom-Height-8,p.Y-Height-10)));
 #if !KEYREST_TEST
@@ -115,7 +115,7 @@ class KeyRest : ApplicationContext {
         int Hit(MouseEventArgs e){
             float x=e.X/scale,y=e.Y/scale;
             if(x<14||x>270)return 0;
-            return y>=83&&y<=127?1:y>=170&&y<212?3:y>=214&&y<=254?2:0;
+            return y>=83&&y<=127?1:y>=134&&y<176?3:y>=178&&y<=218?2:0;
         }
         protected override void OnMouseMove(MouseEventArgs e){int h=Hit(e);if(h!=over){over=h;Cursor=h==0?Cursors.Default:Cursors.Hand;Invalidate();}}
         protected override void OnMouseLeave(EventArgs e){over=0;Invalidate();}
@@ -127,37 +127,33 @@ class KeyRest : ApplicationContext {
             using(var f=new Font(L("Microsoft YaHei UI","Segoe UI"),size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel))
             using(var b=new SolidBrush(C(color)))g.DrawString(t,f,b,x<0?(284-g.MeasureString(t,f).Width)/2:x,y);
         }
-        protected override void OnPaint(PaintEventArgs e){PaintCard(e.Graphics,scale,locked,linked,filtered,over,autoStart);}
-        public static void PaintCard(Graphics g,float scale,bool locked,bool linked,bool filtered,int hover,bool? autoStart){
+        protected override void OnPaint(PaintEventArgs e){PaintCard(e.Graphics,scale,locked,filtered,over,autoStart);}
+        public static void PaintCard(Graphics g,float scale,bool locked,bool filtered,int hover,bool? autoStart){
             g.ScaleTransform(scale,scale);g.SmoothingMode=System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
             g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.AntiAliasGridFit;
-            Box(g,C("394351"),0,0,284,260,17);Box(g,C("151C27"),1,1,282,258,16);
+            Box(g,C("394351"),0,0,284,224,17);Box(g,C("151C27"),1,1,282,222,16);
             Box(g,C(locked?"462932":"173C3E"),18,18,48,48,14);Mark(g,locked,27,26,30);
-            LabelText(g,L("键盘休息","KeyRest"),77,16,18,"F6F8FC",true);
-            LabelText(g,locked?L("已锁定  ·  鼠标可用","Locked  ·  Mouse active"):L("未锁定  ·  输入正常","Unlocked  ·  Ready"),78,44,13,"B6C1D1",false);
+            LabelText(g,locked?L("键盘已锁定","Keyboard locked"):L("键盘休息","KeyRest"),77,16,18,"F6F8FC",true);
+            string state=locked?(filtered?L("系统过滤  ·  鼠标可用","System filter  ·  Mouse active"):L("基础拦截  ·  鼠标可用","Basic blocking  ·  Mouse active"))
+                :L("未锁定  ·  输入正常","Unlocked  ·  Ready");
+            LabelText(g,state,78,44,13,locked&&!filtered?"F6BF61":"B6C1D1",false);
             string accent=locked?"FF897F":"64E7C6";
             Box(g,C(hover==1?(locked?"FFABA0":"92F5DD"):accent),15,83,254,44,11);
             LabelText(g,locked?L("解锁键盘","Unlock keyboard"):L("锁定键盘","Lock keyboard"),-1,94,16,"101B24",true);
-            string info=linked?L("ASUS 热键已联动","ASUS hotkeys connected"):L("Windows 标准热键","Windows hotkeys");
-            if(locked)info=(filtered?L("系统过滤","System filter"):L("基础拦截","Basic blocking"))+
-                (linked?L("  ·  ASUS 已联动","  ·  ASUS connected"):"");
-            Box(g,C(locked?(filtered?"64E7C6":"F6BF61"):(linked?"64E7C6":"80C7FF")),23,145,8,8,4);
-            LabelText(g,info,38,139,13,"C7D3E2",false);
-            using(var pen=new Pen(C("2C3544")))g.DrawLine(pen,19,168,265,168);
-            if(hover==3)Box(g,C("293442"),15,172,254,38,8);
+            if(hover==3)Box(g,C("293442"),15,136,254,38,8);
             using(var pen=new Pen(C("B9C6D5"),1.6f)){
-                g.DrawRectangle(pen,20,184,16,11);g.DrawLine(pen,28,195,28,199);g.DrawLine(pen,23,199,33,199);
+                g.DrawRectangle(pen,20,148,16,11);g.DrawLine(pen,28,159,28,163);g.DrawLine(pen,23,163,33,163);
             }
-            LabelText(g,L("开机自启","Start at sign-in"),42,180,14,"E4EBF5",false);
+            LabelText(g,L("开机自启","Start at sign-in"),42,144,14,"E4EBF5",false);
             if(autoStart.HasValue){
-                Box(g,C(autoStart.Value?"64E7C6":"536173"),221,180,40,22,11);
+                Box(g,C(autoStart.Value?"64E7C6":"536173"),221,144,40,22,11);
                 using(var knob=new SolidBrush(C(autoStart.Value?"103E38":"EDF2FA")))
-                    g.FillEllipse(knob,autoStart.Value?242:224,183,16,16);
-            }else LabelText(g,L("未知","Unknown"),207,181,12,"F6BF61",false);
-            using(var pen=new Pen(C("2C3544")))g.DrawLine(pen,19,213,265,213);
-            if(hover==2)Box(g,C("293442"),15,217,254,36,8);
-            using(var pen=new Pen(C("B9C6D5"),1.6f)){g.DrawArc(pen,21,228,14,14,-55,290);g.DrawLine(pen,28,226,28,235);}
-            LabelText(g,locked?L("解锁并退出","Unlock and quit"):L("退出键盘休息","Quit KeyRest"),42,224,14,"CDD6E2",false);
+                    g.FillEllipse(knob,autoStart.Value?242:224,147,16,16);
+            }else LabelText(g,L("未知","Unknown"),207,145,12,"F6BF61",false);
+            using(var pen=new Pen(C("2C3544")))g.DrawLine(pen,19,177,265,177);
+            if(hover==2)Box(g,C("293442"),15,181,254,36,8);
+            using(var pen=new Pen(C("B9C6D5"),1.6f)){g.DrawArc(pen,21,192,14,14,-55,290);g.DrawLine(pen,28,190,28,199);}
+            LabelText(g,locked?L("解锁并退出","Unlock and quit"):L("退出键盘休息","Quit KeyRest"),42,188,14,"CDD6E2",false);
         }
     }
 
@@ -166,14 +162,15 @@ class KeyRest : ApplicationContext {
         catch(WaitHandleCannotBeOpenedException){return false;} catch(UnauthorizedAccessException){return false;}
     }
     void Toggle(){
-        if(Locked){Unlock();return;}
-        if(keyboard!=null)Unlock();
+        if(keyboard!=null){Unlock();return;}
         keyboard=new KeyboardLock(gate);
         if(!keyboard.Start()){
             keyboard.Dispose();keyboard=null;
             tray.ShowBalloonTip(2500,L("键盘休息","KeyRest"),L("键盘锁定失败，请重试。","Could not lock the keyboard. Please try again."),ToolTipIcon.Error);return;
         }
-        hid.Begin();filtered=hid.Filtered;Update();watch.Start();
+        hid.Begin();
+        if(!keyboard.Renew() || !hid.Renew()){LostProtection();return;}
+        filtered=hid.Filtered;Update();watch.Start();
 #if !KEYREST_TEST
         if(!filtered)ExplainBasic();
         else if(hid.Status.Contains("?"))tray.ShowBalloonTip(3000,L("额外热键保护未确认","Extra hotkey protection incomplete"),L("部分按键仍可能生效。","Some shortcuts may still work."),ToolTipIcon.Warning);
@@ -185,14 +182,14 @@ class KeyRest : ApplicationContext {
             L("系统过滤未启用。已有的筛选键设置会保留，部分系统快捷键可能仍有效。",
               "System filter unavailable. Existing Filter Keys settings are preserved. Some system shortcuts may still work."),ToolTipIcon.Warning);
     }
+    void LostProtection(){
+        popup.Hide();
+        if(Unlock())tray.ShowBalloonTip(4000,L("已解除键盘锁","Keyboard unlocked"),
+            L("键盘保护中断，已尝试恢复输入。请重新锁定。","Protection stopped. Check the keyboard and click to lock again."),ToolTipIcon.Warning);
+    }
     void CheckLock(){
         if(keyboard==null)return;
-        if(!keyboard.Active || hid.WorkerLost){
-            popup.Hide();
-            if(Unlock())tray.ShowBalloonTip(4000,L("已解除键盘锁","Keyboard unlocked"),
-                L("保护进程已退出。请重新锁定。","A protection component stopped. Lock again to retry."),ToolTipIcon.Warning);
-            return;
-        }
+        if(!keyboard.Renew() || !hid.Renew()){LostProtection();return;}
         bool active=hid.Filtered;
         if(filtered!=active){
             filtered=active;popup.SetFilter(active);Update();
@@ -227,7 +224,7 @@ class KeyRest : ApplicationContext {
         watch.Tick+=delegate{CheckLock();};
         tray.MouseClick+=delegate(object sender,MouseEventArgs e){
             if(e.Button==MouseButtons.Left){popup.Hide();Toggle();}
-            if(e.Button==MouseButtons.Right)popup.Open(Locked,Linked(),filtered);
+            if(e.Button==MouseButtons.Right)popup.Open(Locked,filtered);
         };
         tray.MouseMove+=delegate{Update();};
         Update();
@@ -241,7 +238,11 @@ class KeyRest : ApplicationContext {
     // Do not leave system-wide extra HID collections disabled across user switches.
     void ReleaseForSession(){
         if(popup.IsDisposed||!popup.IsHandleCreated)return;
-        if(popup.InvokeRequired){popup.BeginInvoke(new Action(ReleaseForSession));return;}
+        if(popup.InvokeRequired){
+            try{popup.BeginInvoke(new Action(ReleaseForSession));}
+            catch(InvalidOperationException){/* the tray is already closing */}
+            return;
+        }
         if(keyboard!=null){popup.Hide();Unlock();}
     }
     void SessionChanged(object sender,Microsoft.Win32.SessionSwitchEventArgs args){
@@ -257,20 +258,21 @@ class KeyRest : ApplicationContext {
         Microsoft.Win32.SystemEvents.SessionSwitch-=SessionChanged;
         Microsoft.Win32.SystemEvents.PowerModeChanged-=PowerChanged;
 #endif
-        Unlock();watch.Dispose();tray.Visible=false;tray.Dispose();popup.Dispose();gate.Dispose();base.ExitThreadCore();
+        Unlock();watch.Dispose();tray.Visible=false;tray.Dispose();popup.Dispose();gate.Dispose();
+        green.Dispose();red.Dispose();base.ExitThreadCore();
     }
     [STAThread] static void Main(string[] args){
         if(args.Length==1 && args[0]=="--guard-worker"){Environment.ExitCode=HidGuard.Worker();return;}
         SetProcessDPIAware();Application.EnableVisualStyles();
         if(args.Length>0&&args[0]=="preview"){
             Chinese=args.Length>1 && args[1]=="zh";
-            using(var b=new Bitmap(760,413)){
+            using(var b=new Bitmap(760,368)){
                 using(var g=Graphics.FromImage(b)){
                     g.Clear(C("0C111B"));
                     for(int n=0;n<2;n++){
                         var s=g.Save();g.TranslateTransform(16+n*374,16);
-                        Popup.PaintCard(g,1.25f,n==1,n==1,n==1,0,n==1);g.Restore(s);
-                        using(var i=MakeIcon(n==1))g.DrawIcon(i,new Rectangle(180+n*374,366,20,20));
+                        Popup.PaintCard(g,1.25f,n==1,n==1,0,n==1);g.Restore(s);
+                        using(var i=MakeIcon(n==1))g.DrawIcon(i,new Rectangle(180+n*374,321,20,20));
                     }
                 }b.Save("preview.png",System.Drawing.Imaging.ImageFormat.Png);
             }return;

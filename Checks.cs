@@ -38,6 +38,37 @@ class Checks {
             return false;
         }
     }
+    static void CheckHealth(){
+        long now=0;
+        var life=new LockHealth(()=>Interlocked.Read(ref now));
+        Check(life.Live&&life.Renew(),"start responsive");
+        for(int i=0;i<115200;i++){
+            Interlocked.Add(ref now,LockHealth.IntervalMs);
+            if(!life.Renew()||!life.Live)throw new Exception("unexpected expiry");
+        }
+        Check(now==86400000L&&life.Live,"24h of tray heartbeats");
+        Interlocked.Add(ref now,LockHealth.TimeoutMs-1);
+        Check(life.Live,"before timeout");
+        Interlocked.Increment(ref now);
+        Check(!life.Live&&!life.Renew()&&!life.Live,"late refresh cannot relock");
+        Check(HidGuard.ReadSignal(()=>".",2000)==".","pipe message");
+        Check(HidGuard.ReadSignal(()=>null,2000)==null,"pipe EOF");
+        using(var resumed=new ManualResetEvent(false))
+        using(var done=new ManualResetEvent(false)){
+            string s=HidGuard.ReadSignal(()=>{resumed.WaitOne();done.Set();return ".";},100);
+            resumed.Set();Check(done.WaitOne(2500)&&s==null,"stalled parent");
+        }
+
+        // Keep the real test hook in pass-through mode while simulating loss of the UI.
+        now=0;
+        using(var signal=new EventWaitHandle(false,EventResetMode.ManualReset))
+        using(var keyboard=new KeyboardLock(signal,new LockHealth(()=>Interlocked.Read(ref now)))){
+            Check(keyboard.Start()&&keyboard.Renew()&&signal.WaitOne(0),"hook watchdog started");
+            Interlocked.Exchange(ref now,LockHealth.TimeoutMs+1);
+            Check(!keyboard.Active&&!keyboard.Renew(),"input resumes even before the watchdog tick");
+            Check(SpinWait.SpinUntil(()=>!signal.WaitOne(0),3000),"hook thread releases bridge on UI timeout");
+        }
+    }
     static void CheckFilter(){
         var db=new FilterFixture();
         FilterOptions before=db.value;
@@ -123,9 +154,21 @@ class Checks {
         string exe=Application.ExecutablePath;
         var menu=typeof(NotifyIcon).GetMethod("OnMouseClick",Private);
         var mouse=type.GetMethod("OnMouseUp",Private);
-        float dpi=(float)type.GetField("scale",Private).GetValue(form);
+        var scale=type.GetField("scale",Private);
+        float dpi=(float)scale.GetValue(form);
+        var hit=type.GetMethod("Hit",Private);
+        foreach(float factor in new[]{1f,1.25f,1.5f,1.75f,2f}){
+            scale.SetValue(form,factor);
+            Func<int,int,int> region=(x,y)=>(int)hit.Invoke(form,new object[]{
+                new MouseEventArgs(MouseButtons.Left,1,(int)(x*factor),(int)(y*factor),0)});
+            Check(region(80,40)==0&&region(4,155)==0,"inert header and margins");
+            Check(region(142,105)==1&&region(142,130)==0,"lock target and gap");
+            Check(region(90,155)==3&&region(242,155)==3,"startup row and switch");
+            Check(region(69,199)==2&&region(80,221)==0,"exit and border");
+        }
+        scale.SetValue(form,dpi);
         Action open=()=>menu.Invoke(tray,new object[]{new MouseEventArgs(MouseButtons.Right,1,0,0,0)});
-        Action toggle=()=>mouse.Invoke(form,new object[]{new MouseEventArgs(MouseButtons.Left,1,(int)(244*dpi),(int)(190*dpi),0)});
+        Action toggle=()=>mouse.Invoke(form,new object[]{new MouseEventArgs(MouseButtons.Left,1,(int)(244*dpi),(int)(160*dpi),0)});
         Func<bool> state=()=>(bool)type.GetField("autoStart",Private).GetValue(form);
         Check(!System.IO.Directory.Exists(folder),"isolated startup fixture");
         open();Check(!state(),"default off");
@@ -151,7 +194,7 @@ class Checks {
         System.IO.Directory.Delete(folder);
     }
     [STAThread] static void Main(string[] args){ KeyRest.Chinese=args.Length>0 && args[0]=="zh";
-        CheckCollections();CheckFilter();CheckChordMessages();var policy=new KeyPolicy();
+        CheckHealth();CheckCollections();CheckFilter();CheckChordMessages();var policy=new KeyPolicy();
         for(int vk=8;vk<255;vk++){
             foreach(int down in new[]{256,260}){
                 policy.Begin(k=>false);
@@ -177,7 +220,11 @@ class Checks {
                     Check(signal.WaitOne(0)==locked,"bridge signal");
                     Check(tray.Text.Contains(locked?KeyRest.L("已锁定","Locked"):KeyRest.L("未锁定","Unlocked")),"tray");
                     if(b==MouseButtons.Left)Check(tray.Text.Contains("ASUS"),"hotplug");
-                    if(locked)Check(tray.Text.Contains(KeyRest.L("基础拦截","Basic")),"no false filter status");
+                    if(locked){
+                        Check(tray.Text.Contains(KeyRest.L("基础拦截","Basic")),"no false filter status");
+                        t.GetMethod("CheckLock",Private).Invoke(app,null);
+                        Check(signal.WaitOne(0),"tray refresh while locked");
+                    }
                     Check(((System.Windows.Forms.Timer)t.GetField("watch",Private).GetValue(app)).Enabled==locked,"monitor lifetime");
                 }
             }
