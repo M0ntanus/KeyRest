@@ -18,7 +18,16 @@ Right-click the tray icon and click **Start at sign-in** to turn it on or off. T
 
 > **Try it first in a blank text editor.** This is an accidental-input guard. Keep a working mouse available, avoid the power button and use Windows session locking when leaving your computer unattended.
 
-## Extra hotkeys in v1.1
+## System shortcuts
+
+Starting with v1.3, the same click applies Windows filtering across the keyboard. This helps prevent accidental shortcuts such as Win + G without a shortcut list or administrator rights. Right-click the red padlock to check the active protection.
+
+- **System filter** — Windows ignores short presses. The keyboard hook stays active throughout the lock. The Windows [20-second limit](https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-filterkeys) applies to each press. **The lock does not expire after 20 seconds.** A key held beyond that interval could still trigger a system action that bypasses hooks.
+- **Basic blocking** — KeyRest keeps the hook running if Filter Keys is already enabled, Windows declines the change or the recovery helper cannot start. Existing accessibility settings are preserved. Some system shortcuts may still work.
+
+On one Windows 11 ROG laptop, pressing physical Win + G did not open Xbox Game Bar with the filter active and worked again after unlock. HDR and recording shortcuts were not individually tested. KeyRest leaves the Game Bar app installed and makes no permanent hotkey changes.
+
+## Additional hardware keys
 
 Start normally first. If a media or airplane-mode key still works, **quit KeyRest** from the tray, then right-click the trusted EXE and choose **Run as administrator**. This optional mode temporarily disables matching HID collections system-wide while locked. The ordinary version does not request elevation. Review the source before elevating an unsigned executable.
 
@@ -32,7 +41,7 @@ Start normally first. If a media or airplane-mode key still works, **quit KeyRes
 
 Hover over the red padlock. **Flight** and **Media** mean at least one matching collection was confirmed disabled at lock time. **No match** means none qualified. **?** means incomplete protection. Re-lock after plugging in a different keyboard. Mouse buttons, movement and wheel stay available. Keyboard macros on a mouse may be filtered.
 
-An elevated helper runs only for the lock and attempts to restore the devices it changed on unlock, exit or loss of the parent process. KeyRest also unlocks on Windows session lock, disconnect or suspend notifications. If both processes are forcibly terminated or a device fails to return, restart Windows. The change does not persist across reboot. Do not rely on KeyRest for security.
+A single temporary helper covers the system filter and optional elevated device changes. Unlocking or quitting restores the original settings and affected devices. The helper also attempts recovery if the tray process exits unexpectedly. KeyRest unlocks on Windows session lock, disconnect or suspend notifications. Do not rely on KeyRest for security.
 
 **Windows hotkeys** is the default. **ASUS hotkeys connected** requires a compatible patched G-Helper. Stock G-Helper and Armoury Crate alone do not enable the bridge. No drivers, network adapters, touchpads, whole keyboards or mouse devices are disabled. Hardware testing is limited to a ROG Strix G16 G614FR. [Test scope and known limits](docs/compatibility.md).
 
@@ -42,10 +51,13 @@ An elevated helper runs only for the lock and attempts to restore the devices it
 - **Start at sign-in** — keep the EXE in a permanent folder. The switch is off for a fresh installation. It recognizes existing plain shortcuts to this EXE in your Windows Startup folder, even if renamed. Turning it off removes those shortcuts. It leaves other apps, shortcuts with arguments and scheduled tasks alone.
 - **Permissions** — Windows starts KeyRest unlocked in normal mode for the current user. This does not grant administrator rights. If Windows has disabled a shortcut, re-enable it under Settings → Apps → Startup. Turn startup off before moving the EXE and back on at its new location.
 - **Missing tray icon?** Check the hidden icons. To recover from a frozen tray, use the mouse to end KeyRest in Task Manager. End the tray process first so its helper can restore devices.
+- **Slow typing after a forced shutdown?** If both processes were killed, use the mouse to check Settings → Accessibility → Keyboard → Filter Keys. Turn it off if it was originally off. Restart Windows if hotkeys are still affected.
 - **Windows warns about the publisher?** This release is unsigned. Review the source or build locally. Compare `Get-FileHash .\KeyRest.exe -Algorithm SHA256` against the release checksum to verify the download.
 - **Remove** — turn off **Start at sign-in**, quit KeyRest, then delete the EXE.
 
 ## How it works
+
+[InputFilter.cs](InputFilter.cs) temporarily sets the Windows SlowKeys acceptance delay for the current desktop. It does not write to the saved user profile. If you or another program changes the settings while locked, KeyRest leaves the new settings in place.
 
 [KeyboardLock.cs](KeyboardLock.cs) installs a Windows low-level keyboard hook on a dedicated thread only while locked. A key already held at lock time is allowed one release to avoid stuck modifiers. The core keeps no typing history, writes no keystroke logs and makes no network requests. The optional bridge shares lock state through a session-local event.
 

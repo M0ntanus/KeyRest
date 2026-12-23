@@ -7,7 +7,8 @@ title: "[Device] "
 - Laptop or keyboard model / 电脑或键盘型号
 - Windows version / 系统版本
 - KeyRest version / 软件版本
-- Tray mode / 托盘模式 (Windows or ASUS)
+- Locked menu status / 红锁时的状态 (System filter 系统过滤 / Basic blocking 基础拦截)
+- ASUS integration, if any / 是否显示 ASUS 已联动
 - Key tested and result / 按键与实际表现
 - Does it work again after unlocking? / 解锁后是否恢复正常？
 

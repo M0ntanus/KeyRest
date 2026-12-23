@@ -24,6 +24,71 @@ class Checks {
             rows.Add(row);return row;
         }
     }
+    sealed class FilterFixture:IFilterSettings {
+        internal FilterOptions value=new FilterOptions{Size=24,Flags=126,Wait=1000,Delay=1000,Repeat=500};
+        internal int readsToFail,writesToFail,writes;
+        internal bool returnFailureAfterWrite;
+        public bool Read(out FilterOptions state){state=value;return readsToFail--<=0;}
+        public bool Set(FilterOptions next){
+            writes++;
+            if(writesToFail-->0)return false;
+            value=next;
+            if(!returnFailureAfterWrite)return true;
+            returnFailureAfterWrite=false;
+            return false;
+        }
+    }
+    static void CheckFilter(){
+        var db=new FilterFixture();
+        FilterOptions before=db.value;
+        var a=new InputFilter(db);var b=new InputFilter(db);
+        Check(System.Runtime.InteropServices.Marshal.SizeOf(typeof(FilterOptions))==24,"FILTERKEYS layout");
+        Check(a.Signature=="24/126/1000/1000/500/0" && a.Eligible,"captured settings");
+        Check(FilterOptions.ForLock.Signature=="24/3/20000/0/0/0","SlowKeys, no repeat or shift hotkey");
+        Check(!b.PrepareBackup("skip")&&!b.PrepareBackup("24/2/0/0/0/0"),"reject stale snapshot");
+        Check(b.PrepareBackup(a.Signature)&&db.writes==0,"ready before first change");
+        Check(a.Apply()&&a.Active&&b.Active,"shared live state");
+        Check(b.Restore()&&!a.Active&&a.Restore()&&db.value.Same(before)&&db.writes==2,"parent lost");
+        a=new InputFilter(db);b=new InputFilter(db);
+        Check(b.PrepareBackup(a.Signature)&&a.Apply(),"second lock");
+        db.writesToFail=1;db.readsToFail=1;
+        Check(a.Restore()&&b.Restore()&&db.value.Same(before)&&db.writes==5,"worker lost and transient failure");
+        foreach(uint flags in new uint[]{0,1,3,127}){
+            db.value.Flags=flags;a=new InputFilter(db);
+            Check(!a.Eligible&&!a.Apply()&&!a.Active&&a.Restore()&&db.writes==5,"preserve existing filter or unavailable feature");
+        }
+        db.value=before;db.readsToFail=1;a=new InputFilter(db);
+        Check(!a.Eligible&&!a.Apply()&&db.writes==5,"no snapshot, no write");
+        a=new InputFilter(db);db.value.Delay=800;
+        Check(!a.Apply()&&db.writes==5,"changed between prepare and apply");
+        db.value=before;a=new InputFilter(db);b=new InputFilter(db);
+        Check(b.PrepareBackup(a.Signature)&&a.Apply(),"external change setup");
+        db.value.Wait=600;
+        Check(!a.Active&&a.Restore()&&b.Restore()&&db.value.Wait==600&&db.writes==6,"preserve external changes");
+        db.value=before;a=new InputFilter(db);db.writesToFail=1;
+        Check(!a.Apply()&&!a.Active&&a.Restore()&&db.value.Same(before),"permission denied");
+        db.returnFailureAfterWrite=true;a=new InputFilter(db);
+        Check(!a.Apply()&&!a.Active&&db.value.Same(before),"rollback if write reports failure");
+        db.value=new FilterOptions{Size=24,Flags=2,Bounce=500};
+        before=db.value;
+        for(int i=0;i<10;i++){
+            a=new InputFilter(db);b=new InputFilter(db);
+            Check(b.PrepareBackup(a.Signature)&&a.Apply()&&a.Active,"repeat lock");
+            Check(a.Restore()&&a.Restore()&&b.Restore()&&db.value.Same(before),"exact bounce settings on unlock");
+        }
+    }
+    static void CheckChordMessages(){
+        var p=new KeyPolicy();
+        foreach(int win in new[]{0x5B,0x5C}){
+            foreach(int key in new[]{0x47,0x42,0x52,0x2C,0x4D,0x54,0x57,0x4B}){
+                p.Begin(k=>false);
+                Check(p.Block(0x100,win)&&p.Block(0x104,0xA4)&&p.Block(0x104,key)&&
+                    p.Block(0x104,key)&&p.Block(0x105,key)&&p.Block(0x105,0xA4)&&p.Block(0x101,win),"Win+Alt message sequence");
+                p.Begin(k=>false);
+                Check(p.Block(0x100,win)&&p.Block(0x100,key)&&p.Block(0x101,key)&&p.Block(0x101,win),"Win message sequence");
+            }
+        }
+    }
     static void CheckCollections(){
         string prefix="HID_DEVICE_UP:";
         string[] usages={"0001_U:0006","0001_U:000C","000C_U:0001","0001_U:0080","FF00_U:0001","0001_U:0002","000D_U:0005","0001_U:0001","000D_U:0004"};
@@ -86,7 +151,7 @@ class Checks {
         System.IO.Directory.Delete(folder);
     }
     [STAThread] static void Main(string[] args){ KeyRest.Chinese=args.Length>0 && args[0]=="zh";
-        CheckCollections();var policy=new KeyPolicy();
+        CheckCollections();CheckFilter();CheckChordMessages();var policy=new KeyPolicy();
         for(int vk=8;vk<255;vk++){
             foreach(int down in new[]{256,260}){
                 policy.Begin(k=>false);
@@ -112,6 +177,8 @@ class Checks {
                     Check(signal.WaitOne(0)==locked,"bridge signal");
                     Check(tray.Text.Contains(locked?KeyRest.L("已锁定","Locked"):KeyRest.L("未锁定","Unlocked")),"tray");
                     if(b==MouseButtons.Left)Check(tray.Text.Contains("ASUS"),"hotplug");
+                    if(locked)Check(tray.Text.Contains(KeyRest.L("基础拦截","Basic")),"no false filter status");
+                    Check(((System.Windows.Forms.Timer)t.GetField("watch",Private).GetValue(app)).Enabled==locked,"monitor lifetime");
                 }
             }
             click.Invoke(tray,new object[]{new MouseEventArgs(MouseButtons.Left,1,0,0,0)});
