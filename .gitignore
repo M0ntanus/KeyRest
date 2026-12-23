@@ -7,3 +7,9 @@ obj/
 .vs/
 preview.png
 SHA256SUMS.txt
+
+*.sys
+*.obj
+*.lib
+*.exp
+.driver-tools/
