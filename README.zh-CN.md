@@ -4,6 +4,8 @@
 
 [**下载 KeyRest.exe**](https://github.com/M0ntanus/KeyRest/releases/latest/download/KeyRest.exe) · [版本说明与校验值](https://github.com/M0ntanus/KeyRest/releases/latest) · [English](README.md)
 
+**推荐使用稳定版 [v1.4.0](https://github.com/M0ntanus/KeyRest/releases/tag/v1.4.0)。** 便携版现阶段定版，暂停新增功能。下载后可直接运行，无需安装内核驱动。
+
 ![键盘休息托盘菜单，薄荷绿开锁和珊瑚红闭锁](docs/zh.png)
 
 *左图为未锁定，右图为已锁定且系统过滤生效。开机自启独立控制，灰色为关，薄荷绿为开。*
@@ -66,6 +68,10 @@
 [InputFilter.cs](InputFilter.cs) 通过 Windows 筛选键的慢速键功能，临时调整当前桌面的按键接受时间。它只修改运行时状态，不写入用户配置。恢复时若检测到其他程序或用户已更改设置，就保留最新设置。
 
 [KeyboardLock.cs](KeyboardLock.cs) 只在锁定时用独立线程安装 Windows 低级键盘钩子。锁定前已经按住的键允许松开一次，减少修饰键卡住的情况。主程序不保存输入历史，不写按键日志，不联网。可选联动通过当前登录会话的命名事件传递锁定状态。
+
+## 键盘驱动实验
+
+[键盘过滤驱动实验分支](https://github.com/M0ntanus/KeyRest/tree/experiment/keyboard-class-filter)从 v1.3.0 分出，探索在 Windows 键盘驱动层统一过滤输入。该分支仅提供源码，供审阅与模拟测试，驱动尚未签名，也未经过真机加载验证。日常使用请继续选择 v1.4.0。
 
 ## 编译与反馈
 

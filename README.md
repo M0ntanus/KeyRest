@@ -4,6 +4,8 @@
 
 [**Download KeyRest.exe**](https://github.com/M0ntanus/KeyRest/releases/latest/download/KeyRest.exe) · [Release notes & checksums](https://github.com/M0ntanus/KeyRest/releases/latest) · [简体中文说明](README.zh-CN.md)
 
+**[v1.4.0](https://github.com/M0ntanus/KeyRest/releases/tag/v1.4.0) is the recommended stable release.** Feature development on the portable app is paused. The download runs without a kernel driver.
+
 ![KeyRest tray menu showing the mint unlocked icon and coral locked icon](docs/en.png)
 
 *Left shows an unlocked keyboard. Right shows the active system filter. The separate switch controls startup. Gray means off, mint means on.*
@@ -66,6 +68,10 @@ Hover over the padlock for optional hardware details. **ASUS** requires a compat
 [InputFilter.cs](InputFilter.cs) temporarily sets the Windows SlowKeys acceptance delay for the current desktop. It does not write to the saved user profile. If you or another program changes the settings while locked, KeyRest leaves the new settings in place.
 
 [KeyboardLock.cs](KeyboardLock.cs) installs a Windows low-level keyboard hook on a dedicated thread only while locked. A key already held at lock time is allowed one release to avoid stuck modifiers. The core keeps no typing history, writes no keystroke logs and makes no network requests. The optional bridge shares lock state through a session-local event.
+
+## Keyboard driver experiment
+
+The separate [keyboard filter experiment](https://github.com/M0ntanus/KeyRest/tree/experiment/keyboard-class-filter) explores filtering input in the Windows keyboard driver stack. It branched from v1.3.0 and is available as source for review and simulation only. The driver is unsigned and has not been tested on hardware. For everyday use, stay on v1.4.0.
 
 ## Build & contribute
 
