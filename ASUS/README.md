@@ -1,5 +1,9 @@
 # Optional ASUS hotkey bridge
 
+> This optional bridge belongs to the portable app. The [driver experiment](../README.md) does not use it.
+>
+> 这份联动补丁供便携版使用。[驱动原型](../README.zh-CN.md)未接入该补丁。
+
 [中文说明](#中文说明)
 
 Most users only need [KeyRest.exe](https://github.com/M0ntanus/KeyRest/releases/latest/download/KeyRest.exe). This developer patch is for people who already use G-Helper and want to filter additional laptop hotkeys. It cannot override firmware actions.

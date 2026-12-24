@@ -2,6 +2,10 @@
 
 [中文说明](#中文说明)
 
+> **Portable version only.** This document describes the original desktop implementation. See the [driver experiment](../driver/README.md) for the scope of this branch.
+>
+> **仅适用于原便携版。** 本分支的验证范围见[驱动实验说明](../README.zh-CN.md)。
+
 ## How KeyRest decides
 
 Windows gives [Xbox Game Bar shortcuts an exception to keyboard hooks](https://learn.microsoft.com/en-us/windows/win32/dxtecharts/disabling-shortcut-keys-in-games). KeyRest therefore also uses [Windows Filter Keys](https://learn.microsoft.com/en-us/windows/win32/api/winuser/ns-winuser-filterkeys) on the interactive desktop. With Filter Keys available and initially off, the tray and helper read independent snapshots. The tray waits for the helper to confirm a match before it sets SlowKeys with a 20,000 ms acceptance delay and disables repeat, sounds and the right Shift accessibility shortcut for the duration of the filter. It uses no profile update flag. This affects all keys that pass through that Windows filter. The keyboard hardware stays connected. Long holds, firmware actions and applications using other input paths can still get through.

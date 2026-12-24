@@ -1,6 +1,6 @@
 # KeyRest keyboard input experiment
 
-Only the local branch `experiment/keyboard-class-filter` uses this code. The supported desktop release lives on [main](https://github.com/M0ntanus/KeyRest). No driver is registered, started, signed or packaged here.
+**Source and offline tests only.** The [experiment branch](../README.md) was forked from v1.3.0. The [stable v1.4.0 download](https://github.com/M0ntanus/KeyRest/releases/tag/v1.4.0) uses the portable implementation. This experiment provides no driver installation, signing or deployment package.
 
 ## Data path
 
@@ -14,6 +14,12 @@ Only the local branch `experiment/keyboard-class-filter` uses this code. The sup
 On Windows x64 with PowerShell 7, .NET 10 SDK, and .NET Framework 4.8, run `./Build.ps1 -Restore` from the repository root. The optional restore fetches the locked Microsoft SDK/WDK NuGet packages and Zig 0.14.1, with signature and archive checksum checks. The lab uses the Clang/LLD binaries shipped with Zig. Pass `-ToolDirectory` to reuse an isolated tools folder. Output is in `bin/lab`. Do not install the unsigned images.
 
 The build compiles x64 and ARM64, examines PE headers, and executes user-mode tests on x64. The tests link the same C gate to the C# client via a simulated device and a virtual clock. They do not execute the kernel driver. A local 24-hour simulation does not establish hardware compatibility.
+
+| Component | Evidence available |
+| --- | --- |
+| [Input path](KeyRestFilter.c) | Compiled for x64 and ARM64. No kernel loading or hardware testing. |
+| [Gate](Gate.h) | [Portable tests](tests/GateTests.c) cover batches, expiry, client close and device changes. |
+| [Controller](../DriverLock.cs) | [Tray tests](../Checks.cs) run against a [mock device](tests/MockDevice.c) with simulated time. |
 
 ## Requirements before distribution
 
